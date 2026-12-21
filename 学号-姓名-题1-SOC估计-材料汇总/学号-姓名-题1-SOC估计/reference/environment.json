@@ -1,0 +1,28 @@
+{
+  "python": "3.12.16",
+  "sklearn": "1.8.0",
+  "pandas": "2.2.3",
+  "numpy": "2.3.5",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "processor": "x86_64",
+  "seeds": [
+    42,
+    123,
+    2024,
+    7,
+    21
+  ],
+  "input_raw": [
+    "V",
+    "I",
+    "T"
+  ],
+  "input_relative": [
+    "V",
+    "drop_V",
+    "rise_C",
+    "slope_mVs"
+  ],
+  "nominal_Ah": 2.0,
+  "threads": 1
+}

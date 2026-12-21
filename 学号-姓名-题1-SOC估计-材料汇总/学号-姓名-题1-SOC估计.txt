@@ -1,0 +1,76 @@
+﻿《人工智能导论》课程研究论文　题1　数据说明
+锂离子电池荷电状态估计及跨电池验证
+
+一、数据集与出处
+
+数据集为 NASA Ames Prognostics Center of Excellence（PCoE）Battery Data Set。
+原始引用为 Saha B, Goebel K. Battery Data Set[DS/OL]. NASA Ames Research Center, 2007.
+数据来源核对日期为 2026-12-19。
+
+NASA 原始发布页（第5项 Battery Data Set）
+https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+
+NASA 数据说明页
+https://data.nasa.gov/dataset/li-ion-battery-aging-datasets
+
+NASA 原始压缩包（大文件）
+https://phm-datasets.s3.amazonaws.com/NASA/5.+Battery+Data+Set.zip
+
+本次实际读取 GitHub 公开镜像的逐点放电 CSV，没有从原始 MAT 另行提取。
+仓库为 jawaheralhaj/UOM-MSc-ACSE-Dissertation
+固定提交为 f08a5522f21a483673f8a924fb28c68535414424
+目录为 Single Battery Model/1. Raw battery data
+https://github.com/jawaheralhaj/UOM-MSc-ACSE-Dissertation/tree/f08a5522f21a483673f8a924fb28c68535414424/Single%20Battery%20Model/1.%20Raw%20battery%20data
+
+源码压缩包的 data 目录内已附四份完整 CSV，实验可离线读入。未使用镜像作者的模型或训练结果。
+原始试验说明见同目录 README.txt。逐文件获取链接和 SHA-256 校验值如下。
+
+B0005_discharge.csv
+https://raw.githubusercontent.com/jawaheralhaj/UOM-MSc-ACSE-Dissertation/f08a5522f21a483673f8a924fb28c68535414424/Single%20Battery%20Model/1.%20Raw%20battery%20data/B0005_discharge.csv
+SHA-256  6c9cc52b9e832c0d2dbb018f23285270682367dc309a9133aadb07b932b7342b
+
+B0006_discharge.csv
+https://raw.githubusercontent.com/jawaheralhaj/UOM-MSc-ACSE-Dissertation/f08a5522f21a483673f8a924fb28c68535414424/Single%20Battery%20Model/1.%20Raw%20battery%20data/B0006_discharge.csv
+SHA-256  13a5f5813eb3a83f5a046f7e6140c38705c07f12f8400c250dbb87da35e66d65
+
+B0007_discharge.csv
+https://raw.githubusercontent.com/jawaheralhaj/UOM-MSc-ACSE-Dissertation/f08a5522f21a483673f8a924fb28c68535414424/Single%20Battery%20Model/1.%20Raw%20battery%20data/B0007_discharge.csv
+SHA-256  b9de640869a0a6f98e4cc6f39012aab7d05e35cf10a943083527e6a75b33cb59
+
+B0018_discharge.csv
+https://raw.githubusercontent.com/jawaheralhaj/UOM-MSc-ACSE-Dissertation/f08a5522f21a483673f8a924fb28c68535414424/Single%20Battery%20Model/1.%20Raw%20battery%20data/B0018_discharge.csv
+SHA-256  6b37bcfed79c32c52feb89435c185d6a71c350be89d3c343865f94f928272966
+
+二、实际子集
+
+只取四只额定容量为 2 Ah 的 18650 锂离子电池。试验环境温度记录为 24 ℃，放电电流约 2 A。下列截止电压为试验设定值，最后一条带载采样的电压可能略低于设定值。
+
+电池       放电次数    记录行数    带载点数    设定截止电压
+B0005        168        50285       45122       2.7 V
+B0006        168        50285       44354       2.5 V
+B0007        168        50285       48299       2.2 V
+B0018        132        34866       31991       2.5 V
+合计         636       185721      169766
+
+三、字段及单位
+
+cycle 为每只电池按发生顺序编号的放电次数。datetime 为每次放电的起始时间，仅用来核对先后顺序。
+ambient_temperature 是环境温度（℃）。temperature_measured 是实测电池温度（℃），用于建模。
+voltage_measured 为实测端电压（V），current_measured 为实测电池电流（A），放电时原值为负。
+time 为本次放电内的采样时间（s），采样间隔不恒定。current_load 与 voltage_load 是负载侧记录，本项目不作输入。
+capacity 为原始文件列出的容量（Ah），只在 cycles.csv 中作为 file_Ah 留存以备核查。它与本文采用的带载区间和截止口径可能有差异，不参与网络训练、积分递推或参考曲线标定。
+
+四、预处理和参考曲线
+
+1. prepare.py 校验四个文件，逐循环检查测量列为有限值、时间严格增加和带载索引连续。
+2. 筛选 current_measured 小于 −0.5 A 的连续区间，去掉接载前和卸载后的记录，得到 169766 个带载点。保留原时间间隔，不把静置期拼进相邻循环。未剔除整次放电。
+3. 将放电电流取反为正值，从首个带载点开始积分，首点电量增量为零。每段电量增量（Ah）等于相邻电流之和乘实测时间差再除以 7200。假设首点可用 SOC 为 100%，库仑效率为 1。
+4. 累计放电量除以该次带载放电总量得到已放出比例。剩余比例乘 100 得到参考值 ref。它是已完成放电窗口内的离线相对标尺，不能当作独立传感器真值。预测器无法读取该次积分总量、全程时长、文件容量列或未来采样。
+5. nominal 用固定 2 Ah 替代该次总量，对应 CC 对照。混合递推也使用 2 Ah。网络仅用本时刻和历史信息，各循环单独重置。分区按参考值划入 [0,20)、[20,40)、[40,60)、[60,80)、[80,100]，边界以百分数计。
+6. 标准化参数只从训练循环拟合。B0005 第 1～100 次用于训练（27259 点），第 101～134 次验证（9253 点），第 135～168 次测试（8610 点）。B0006、B0007 和 B0018 的全部 468 次放电只用于外部测试（124644 点），不重新拟合或调整模型参数。
+
+五、处理与复现
+
+在解压后的源码根目录运行 python prepare.py --export 可从附带文件生成 prepared/samples.csv.gz 和 prepared/cycles.csv。缺少输入时，python prepare.py --download 可从上述固定版本补齐。完整训练、作图和一致性复核按 README.md 操作。
+
+测试覆盖 502 次放电，共 133254 个采样点。新增的初值与电流偏置只作用于敏感性试验的估计端。原始 CSV 和参考曲线保持不变。
